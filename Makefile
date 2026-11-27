@@ -13,16 +13,11 @@ else
   HOST ?= cachyos
 endif
 
-# home-manager from PATH, otherwise run it through Nix (e.g. on the first run)
-HM := $(shell command -v home-manager 2>/dev/null)
-ifeq ($(HM),)
-  HM := nix run home-manager/master --
-endif
-
+HM := nix run '.\#home-manager' --
 FLAKE := .\#$(HOST)
 
 .DEFAULT_GOAL := help
-.PHONY: help host stage build switch update update-nixpkgs generations gc clean
+.PHONY: help host build switch update update-nixpkgs nvim-setup nvim-update generations gc clean
 
 help: ## Show this help
 	@echo "Host: $(HOST)  (override with HOST=cachyos|macos|wsl)"
@@ -32,13 +27,10 @@ help: ## Show this help
 host: ## Show the detected host
 	@echo $(HOST)
 
-stage: ## Make new/changed files visible to flakes (git add -A)
-	@git add -A
-
-build: stage ## Build the configuration without activating it
+build: ## Build the configuration without activating it
 	nix build --no-link ".#homeConfigurations.$(HOST).activationPackage"
 
-switch: stage ## Build and activate the configuration
+switch: ## Build and activate the configuration
 	$(HM) switch -b backup --flake "$(FLAKE)"
 
 update: ## Update all flake inputs (flake.lock)
@@ -46,6 +38,13 @@ update: ## Update all flake inputs (flake.lock)
 
 update-nixpkgs: ## Update only nixpkgs (new package versions, e.g. dotnet)
 	nix flake update nixpkgs
+
+nvim-setup: ## Clone the Neovim config once, without replacing existing files
+	mkdir -p "$${XDG_CONFIG_HOME:-$$HOME/.config}"
+	git clone https://github.com/nruschma7/nvim-config.git "$${XDG_CONFIG_HOME:-$$HOME/.config}/nvim"
+
+nvim-update: ## Explicitly update the Neovim config
+	git -C "$${XDG_CONFIG_HOME:-$$HOME/.config}/nvim" pull --ff-only
 
 generations: ## List Home Manager generations
 	$(HM) generations

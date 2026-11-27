@@ -13,9 +13,4 @@ in
   home.packages = [
     tmuxPython
   ];
-
-  xdg.configFile."pip/pip.conf".text = ''
-    [global]
-    break-system-packages = true
-  '';
 }

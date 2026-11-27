@@ -1,8 +1,6 @@
 { config, lib, pkgs, ... }:
 
 let
-  pluginDir = "${config.xdg.configHome}/tmux/plugins";
-
   autostartPosix = ''
     if [[ $- == *i* ]] && [ -z "$TMUX" ] && [ -z "$NVIM" ] && [ -z "$NO_TMUX" ] \
        && [ "$TERM_PROGRAM" != "vscode" ] && command -v tmux >/dev/null 2>&1; then
@@ -22,7 +20,6 @@ let
   '';
 in
 {
-  # awk is needed by tpm and its plugins
   home.packages = [ pkgs.gawk ];
 
   programs.tmux = {
@@ -30,32 +27,20 @@ in
     terminal = "tmux-256color";
     escapeTime = 10;
 
-    extraConfig = lib.mkMerge [
-      # Plain tmux config lives in configs/ at the repo root (path is relative to this file)
-      (builtins.readFile ../configs/tmux.conf)
-      (lib.mkAfter ''
-        run '${pluginDir}/tpm/tpm'
-      '')
+    plugins = with pkgs.tmuxPlugins; [
+      yank
+      tmux-window-name
+      resurrect
+      dracula
+      vim-tmux-navigator
+      continuum
     ];
   };
 
-  home.activation.tpm = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
-    tpm_dir="${pluginDir}/tpm"
-    if [ ! -d "$tpm_dir/.git" ]; then
-      run mkdir -p "${pluginDir}"
-      run ${pkgs.git}/bin/git clone --depth 1 https://github.com/tmux-plugins/tpm "$tpm_dir" \
-        || echo "tpm: clone fehlgeschlagen"
-    else
-      run ${pkgs.git}/bin/git -C "$tpm_dir" pull --ff-only \
-        || echo "tpm: pull fehlgeschlagen, behalte aktuelle Version"
-    fi
-
-    if [ -x "$tpm_dir/bin/install_plugins" ]; then
-      (
-        export PATH="${lib.makeBinPath [ pkgs.git pkgs.tmux pkgs.gawk ]}:$PATH"
-        run "$tpm_dir/bin/install_plugins"
-      ) || echo "tpm: Plugin-Installation fehlgeschlagen"
-    fi
+  # Plugin options must precede Home Manager's plugin initialization.
+  xdg.configFile."tmux/tmux.conf".text = lib.mkOrder 900 ''
+    ${builtins.readFile ../configs/tmux.conf}
+    bind d run-shell '${pkgs.tmuxPlugins.resurrect}/share/tmux-plugins/resurrect/scripts/save.sh && tmux detach'
   '';
 
   programs.fish.interactiveShellInit =

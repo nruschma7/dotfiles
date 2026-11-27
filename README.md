@@ -21,10 +21,14 @@ Declarative dotfiles managed with [Nix](https://nixos.org) flakes and
 
 - **Neovim** with all dependencies for [LazyVim](https://www.lazyvim.org)
   (compiler, ripgrep, fd, lazygit, Nerd Font, ...). The Neovim config itself
-  lives in a separate git repository and is cloned/updated to `~/.config/nvim`
-  on every switch.
-- **tmux** with [tpm](https://github.com/tmux-plugins/tpm), started
-  automatically in interactive shells (set `NO_TMUX=1` to skip it).
+  lives in a separate writable Git repository. Clone it with `make nvim-setup`
+  and update it explicitly with `make nvim-update`.
+- **tmux** with plugins pinned through Nixpkgs, started automatically in
+  interactive shells (set `NO_TMUX=1` to skip it).
+- **Haskell development shell** with GHC, Haskell Language Server, Cabal, and
+  Stack from the locked Nixpkgs.
+- **text-slides** built from pinned source as a Nix package, with its custom
+  `language-java` dependency. It is not compiled during activation.
 - **.NET SDK** (latest stable).
 - **Shell setup** per host (fish, zsh or bash).
 
@@ -34,8 +38,10 @@ Declarative dotfiles managed with [Nix](https://nixos.org) flakes and
 .
 ├── Makefile          # shortcuts for the common commands
 ├── setup.sh          # installs Nix on a fresh machine
-├── flake.nix         # inputs and one Home Manager configuration per host
+├── flake.nix         # inputs, packages, Haskell shell, and host configurations
 ├── home.nix          # configuration shared by all hosts
+├── pkgs/
+│   └── text-slides.nix
 ├── hosts/            # host-specific parts (currently: which shell)
 │   ├── cachyos.nix
 │   ├── macos.nix
@@ -58,6 +64,8 @@ make switch       # build and activate the config for the current host
 make build        # build only, don't activate
 make update       # update all flake inputs
 make update-nixpkgs
+make nvim-setup   # clone the separate Neovim config once
+make nvim-update  # update that config only when requested
 make generations  # list Home Manager generations
 make gc           # remove old generations and unused store paths
 ```
@@ -73,14 +81,78 @@ with `make switch HOST=wsl`.
 3. Make sure flakes are enabled (`experimental-features = nix-command flakes`),
    in case `setup.sh` didn't already do that.
 4. Check `username` and `homeDirectory` for the host in `flake.nix`.
-5. Run `make switch`. Existing files that Home Manager wants to manage are
+5. If you do not already have a Neovim config, run `make nvim-setup`.
+6. Run `make switch`. Existing files that Home Manager wants to manage are
    renamed with a `.backup` suffix.
+
+### Develop Haskell projects
+
+From your Haskell project directory, enter the toolchain with:
+
+```bash
+nix develop /absolute/path/to/dotfiles
+nvim .
+```
+
+GHC and HLS come from the same `haskell.packages.ghc910` package set in
+`flake.nix`. Stack uses that GHC and cannot download another compiler.
+Stack still manages the project's Haskell dependencies.
+
+Choose a Stack snapshot whose GHC version matches `ghc --numeric-version`,
+including the patch version. A mismatched snapshot must be updated deliberately,
+or used with a different Nixpkgs pin. The shell does not override its compiler.
+When updating Nixpkgs, check the compiler version before updating project snapshots.
+
+Home Manager enables direnv and nix-direnv for the configured shell. To load this
+environment automatically in a project, put this line in its `.envrc`, then run
+`direnv allow`:
+
+```bash
+use flake /absolute/path/to/dotfiles
+```
+
+Home Manager supplies `lua/plugins/nix-haskell.lua` for your LazyVim config.
+It enables HLS from PATH, disables Mason installation for HLS, and makes Mason
+append its binaries to PATH. Restart Neovim inside the environment after changing
+its tools.
+
+### Use text-slides
+
+`make switch` installs text-slides from the pinned Nix package. You can also run
+it without activating Home Manager:
+
+```bash
+nix run .#text-slides -- --help
+```
+
+The package supplies Pandoc and pdftk. The shared TeX and Mermaid modules supply
+the tools for PDF output and diagrams. Its build compiler is independent of your
+Haskell projects.
+
+Keynote export on macOS additionally needs Python with `appscript`. Put `pdfcrop`
+and any optional export tools on PATH too. The package leaves Python selection
+to your environment.
+
+To update text-slides, change its revision and hash in `pkgs/text-slides.nix`.
+Update the pinned `language-java` fork when upstream changes that dependency.
+If the Cabal dependencies change, update `pkgs/text-slides-cabal.nix` too.
+
+Old source checkouts and `~/.local/bin/text-slides` are left untouched. If your
+shell still selects that old executable, move it aside and start a fresh login
+shell. Home Manager rollbacks cover the new Nix-managed executable.
+
+Mermaid uses Chrome's sandbox by default. On a host that cannot support it,
+explicitly pass `mmdc -p /path/to/puppeteer.json` with the required `executablePath`
+and `"args": ["--no-sandbox"]` in that JSON file.
 
 ## Notes
 
-- Flakes only see files known to git, so new files must be staged. `make switch`
-  and `make build` do this automatically (`git add -A`).
-- The Neovim config is deliberately **not** managed by Home Manager, because
-  LazyVim writes into its own config directory (`lazy-lock.json`, ...).
-- If the nvim config repo can't be cloned, an existing `~/.config/nvim` is left
-  untouched.
+- Flakes only see files known to Git. Add new configuration files explicitly
+  before building. Builds and switches never stage your changes.
+- `make switch` uses the Home Manager CLI from this flake's lock file.
+- tmux plugins update with `make update-nixpkgs`, not during activation.
+- The Neovim config stays writable for LazyVim's `lazy-lock.json`. Home Manager
+  manages only the Haskell integration file, not the cloned repository.
+- `make nvim-setup` refuses to overwrite an existing Neovim directory.
+- Use a Python virtual environment for project dependencies. The configuration
+  no longer enables `pip`'s global `break-system-packages` override.

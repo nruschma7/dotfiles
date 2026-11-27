@@ -7,8 +7,6 @@ let
   puppeteerConfig = pkgs.writeText "puppeteer-config.json" (builtins.toJSON {
     executablePath = chromeBinary;
     headless = true;
-    # Needed in WSL / containers; harmless elsewhere
-    args = [ "--no-sandbox" ];
   });
 
   # mmdc with the Puppeteer config always applied
