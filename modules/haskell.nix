@@ -17,11 +17,17 @@ in
       export PATH="${lib.makeBinPath [
         pkgs.curl
         pkgs.coreutils
+        pkgs.getconf
         pkgs.gcc
+        pkgs.stdenv.cc.bintools
         pkgs.gmp
         pkgs.ncurses
         pkgs.gawk
         pkgs.gnumake
+        pkgs.gnutar
+        pkgs.gzip
+        pkgs.xz
+        pkgs.perl
       ]}:${config.home.homeDirectory}/.ghcup/bin:$PATH"
 
       if [ ! -x "${ghcupBin}" ]; then

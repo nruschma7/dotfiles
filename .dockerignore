@@ -1,0 +1,14 @@
+*
+!flake.nix
+!flake.lock
+!home.nix
+!hosts/
+!hosts/**
+!modules/
+!modules/**
+!configs/
+!configs/**
+!pkgs/
+!pkgs/**
+!tests/
+!tests/check-install.sh

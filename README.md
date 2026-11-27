@@ -66,6 +66,8 @@ make update       # update all flake inputs
 make update-nixpkgs
 make nvim-setup   # clone the separate Neovim config once
 make nvim-update  # update that config only when requested
+make test         # check the currently activated modules without switching
+make test-container # activate and check in disposable Ubuntu instead
 make generations  # list Home Manager generations
 make gc           # remove old generations and unused store paths
 ```
@@ -115,6 +117,49 @@ Home Manager supplies `lua/plugins/nix-haskell.lua` for your LazyVim config.
 It enables HLS from PATH, disables Mason installation for HLS, and makes Mason
 append its binaries to PATH. Restart Neovim inside the environment after changing
 its tools.
+
+### Test without activating on your machine
+
+With Docker and its Buildx plugin running, use:
+
+```bash
+make test-container
+```
+
+The image uses Ubuntu 24.04 and Nix 2.35.4, pinned by digest. It builds and
+activates the WSL configuration as `ruschi` in a disposable build container.
+The GHCup activation module runs there too. No host directory, Nix store, or
+Docker socket is mounted. The final build step checks the installation without
+network access. Nothing is activated on the host.
+
+BuildKit caches the installation and reruns the checks on each invocation.
+There is no image export or long-lived container. Local Docker build options,
+such as proxy settings, can be passed through `DOCKER_BUILD_ARGS`.
+
+The first build downloads the tools, including full TeX Live, and needs
+substantial disk space and time. The installation check runs against the
+installed tools. To test the fish configuration instead, use
+`make test-container TEST_HOST=cachyos`.
+
+To check an existing installation without switching or updating it, run:
+
+```bash
+make test
+```
+
+Set `HOST=wsl`, `HOST=cachyos`, or `HOST=macos` if automatic detection does not
+match the installed configuration. A failed required check exits nonzero.
+The check uses temporary files and does not activate or update the configuration.
+It also typechecks Haskell through GHCup and the Nix development shell, checks
+Stack's compiler selection and mismatch rejection, and renders text-slides HTML.
+Enter `nix develop` once before the local check so its toolchain is cached.
+
+This tests Home Manager activation, not the daemon installer in `setup.sh`.
+The container uses a private, single-user Nix store because it does not run
+systemd. It cannot verify macOS, Keynote, a desktop clipboard, or browser sandbox
+support on your host. Ubuntu supplies GHCup's native libraries in the image.
+Other hosts still need their platform's
+[GHCup prerequisites](https://www.haskell.org/ghcup/install/reqs/).
 
 ### Use text-slides
 

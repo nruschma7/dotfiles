@@ -15,9 +15,11 @@ endif
 
 HM := nix run '.\#home-manager' --
 FLAKE := .\#$(HOST)
+TEST_HOST ?= wsl
+DOCKER_BUILD_ARGS ?=
 
 .DEFAULT_GOAL := help
-.PHONY: help host build switch update update-nixpkgs nvim-setup nvim-update generations gc clean
+.PHONY: help host build switch update update-nixpkgs nvim-setup nvim-update test test-container generations gc clean
 
 help: ## Show this help
 	@echo "Host: $(HOST)  (override with HOST=cachyos|macos|wsl)"
@@ -45,6 +47,13 @@ nvim-setup: ## Clone the Neovim config once, without replacing existing files
 
 nvim-update: ## Explicitly update the Neovim config
 	git -C "$${XDG_CONFIG_HOME:-$$HOME/.config}/nvim" pull --ff-only
+
+test: ## Quickly check the currently activated modules without switching
+	bash tests/check-install.sh "$(HOST)"
+
+test-container: ## Activate and check the setup in disposable Ubuntu
+	docker buildx build --platform linux/amd64 --target test --no-cache-filter test \
+		--output type=cacheonly -f Dockerfile.test --build-arg HOST="$(TEST_HOST)" $(DOCKER_BUILD_ARGS) .
 
 generations: ## List Home Manager generations
 	$(HM) generations

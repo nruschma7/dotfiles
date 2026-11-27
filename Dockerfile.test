@@ -1,0 +1,57 @@
+FROM nixos/nix:2.35.4@sha256:f159a58f390677f41e8e900a74b6e2f9c7f27b364122ae6acf7a652ce6c551c0 AS nix
+
+FROM ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b AS base
+
+SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
+
+RUN apt-get update -qq \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        build-essential ca-certificates curl file git libffi-dev libgmp-dev \
+        libncurses-dev libnuma1 make pkg-config procps util-linux xz-utils zlib1g-dev \
+    && rm -rf /var/lib/apt/lists \
+    && useradd --create-home --shell /bin/bash ruschi \
+    && mkdir -p /etc/nix \
+    && printf '%s\n' \
+        'experimental-features = nix-command flakes' \
+        'sandbox = false' \
+        'build-users-group =' \
+        'max-jobs = 2' \
+        'cores = 2' \
+        > /etc/nix/nix.conf
+
+COPY --from=nix --chown=ruschi:ruschi /nix /nix
+
+USER ruschi
+ENV HOME=/home/ruschi \
+    USER=ruschi \
+    NO_TMUX=1 \
+    PATH=/home/ruschi/.nix-profile/bin:/nix/var/nix/profiles/default/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+RUN nix --version && nix store ping --store local
+
+FROM base AS prepared
+
+WORKDIR /home/ruschi/dotfiles
+COPY --chown=ruschi:ruschi flake.nix flake.lock home.nix ./
+COPY --chown=ruschi:ruschi hosts ./hosts
+COPY --chown=ruschi:ruschi modules ./modules
+COPY --chown=ruschi:ruschi configs ./configs
+COPY --chown=ruschi:ruschi pkgs ./pkgs
+
+ARG HOST=wsl
+ENV DOTFILES_TEST_HOST=${HOST}
+
+RUN case "$HOST" in \
+        wsl|cachyos) ;; \
+        *) echo "Unsupported container host: $HOST. Use wsl or cachyos." >&2; exit 2 ;; \
+    esac \
+    && nix build --no-link ".#homeConfigurations.$HOST.activationPackage" \
+    && nix develop --command true
+
+FROM prepared AS activated
+RUN nix run '.#home-manager' -- switch -b backup --flake ".#$DOTFILES_TEST_HOST"
+
+FROM activated AS test
+COPY --chown=ruschi:ruschi tests/check-install.sh ./tests/check-install.sh
+
+RUN --network=none bash tests/check-install.sh "$DOTFILES_TEST_HOST"
