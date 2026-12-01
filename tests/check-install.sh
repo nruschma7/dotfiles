@@ -116,13 +116,13 @@ local ok, err = pcall(function()
   assert(hls.mason == false and hls.cmd[1] == "haskell-language-server-wrapper")
   for tool in ("git gcc make tree-sitter curl rg fd fzf lazygit unzip gzip tar wget node python3 luarocks lua-language-server magick gs tectonic"):gmatch("%S+") do
     local path = vim.fn.resolve(vim.fn.exepath(tool))
-    assert(path:match("^/nix/store/"), tool .. " is not available from Nix")
+    assert(path:match("^/nix/store/"), tool .. " is not available from Nix: " .. path)
   end
 end)
 if not ok then io.stderr:write(tostring(err) .. "\n"); vim.cmd("cquit 1") end
 vim.cmd("qa!")
 LUA
-nvim --headless -u NONE -i NONE -n -l "$tmp/nvim.lua"
+PATH="$profile/bin" nvim --headless -u NONE -i NONE -n -l "$tmp/nvim.lua"
 pass
 module='Nerd Font'
 python3 - "$profile/share/fonts" <<'PY'
