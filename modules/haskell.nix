@@ -15,6 +15,7 @@ in
   home.activation.installHaskellTools =
     lib.hm.dag.entryAfter [ "writeBoundary" ] ''
       export PATH="${lib.makeBinPath [
+        pkgs.glibc.bin
         pkgs.curl
         pkgs.coreutils
         pkgs.gcc

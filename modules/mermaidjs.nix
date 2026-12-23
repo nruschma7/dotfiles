@@ -20,9 +20,9 @@ let
   };
 in
 {
-  # google-chrome is unfree
+  # google-chrome and github-copilot-cli are unfree
   nixpkgs.config.allowUnfreePredicate = pkg:
-    builtins.elem (lib.getName pkg) [ "google-chrome" ];
+    builtins.elem (lib.getName pkg) [ "google-chrome" "github-copilot-cli" ];
 
   home.packages = [ mermaid-cli pkgs.google-chrome ];
 }

@@ -5,6 +5,8 @@
     ./modules/cargo.nix
     ./modules/dotnet.nix
     ./modules/nodejs.nix
+    ./modules/copilot-cli.nix
+    ./modules/angular-cli.nix
     ./modules/python.nix
     ./modules/tmux.nix
     ./modules/starship.nix
