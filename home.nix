@@ -4,6 +4,7 @@
   imports = [
     ./modules/cargo.nix
     ./modules/dotnet.nix
+    ./modules/nodejs.nix
     ./modules/python.nix
     ./modules/tmux.nix
     ./modules/starship.nix
